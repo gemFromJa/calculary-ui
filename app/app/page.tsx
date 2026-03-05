@@ -2,7 +2,7 @@
 "use client";
 
 /**
- * Calculery — Stock Strategy Builder
+ * Calculary — Stock Strategy Builder
  * 3-column layout: Ticker sidebar | Chart area | Config panel
  */
 
@@ -13,7 +13,7 @@ import {
   useRef,
   type ReactNode,
   type InputHTMLAttributes,
-  type SelectHTMLAttributes,
+  useMemo,
 } from "react";
 import {
   Search,
@@ -34,13 +34,14 @@ import {
   Activity,
   AlertTriangle,
 } from "lucide-react";
+import { ALL_STOCKS } from "./constants";
 // import { ChartPoint, ExperimentResult } from "../experiments/types";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTS & TYPES
 // ─────────────────────────────────────────────────────────────────────────────
 
-const API = process.env.NEXT_PUBLIC_API_URL; 
+const API = process.env.NEXT_PUBLIC_API_URL;
 
 type ToolId = "rsi" | "sma" | "ema" | "macd" | "bollinger" | "stochastic";
 type RuleType = "entry" | "exit";
@@ -797,7 +798,7 @@ function RulesSection({
                 key={rule.id}
                 type="button"
                 onClick={() => toggleRule(rule.id)}
-                className={`flex items-start gap-3 px-3.5 py-3 rounded-xl border text-left transition-all ${
+                className={`flex cursor-pointer items-start gap-3 px-3.5 py-3 rounded-xl border text-left transition-all ${
                   isOn
                     ? "border-[#b8d8c0] bg-[#f2faf5]"
                     : "border-[#ebebeb] hover:border-[#d8d8d8] bg-white"
@@ -847,7 +848,7 @@ function RulesSection({
       )}
 
       {/* Actions */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 [&>button]:cursor-pointer">
         <button
           type="button"
           onClick={() => setShowModal(true)}
@@ -1159,11 +1160,15 @@ function TickerSidebar({
     }
   }
 
+  const results = useMemo(() => {
+    return ALL_STOCKS.filter((s) => s.ticker?.includes(query)) || [];
+  }, [query]);
+
   return (
-    <aside className="flex flex-col h-full bg-white overflow-hidden border-r border-[#f0f0f0]">
+    <aside className="flex flex-col h-full bg-white overflow-y-hidden border-r border-[#f0f0f0]">
       {/* Logo */}
-      <div className="px-5 py-4 border-b border-[#f5f5f5] h-18">
-        <div className="flex items-center gap-2.5">
+      <div className="px-5 flex items-center py-4 border-b border-[#f5f5f5] h-18">
+        <div className="flex items-center my-auto gap-2.5">
           <div
             className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
             style={{ background: "linear-gradient(135deg, #5888c8, #3eb898)" }}
@@ -1171,13 +1176,13 @@ function TickerSidebar({
             <TrendingUp size={13} className="text-white" />
           </div>
           <span className="text-sm font-bold text-[#2a2a2a] tracking-tight">
-            Calculery
+            Calculary
           </span>
         </div>
       </div>
 
       {/* Search */}
-      <div className="px-3.5 pt-4 pb-2">
+      <div className="relative px-3.5 pt-4 pb-2 mb-2">
         <div className="relative">
           <Search
             size={13}
@@ -1193,14 +1198,52 @@ function TickerSidebar({
             onKeyDown={(e) => {
               if (e.key === "Enter") commit(query);
             }}
-            onBlur={() => {
-              if (query !== ticker) commit(query);
-            }}
             placeholder="Search ticker…"
             className="w-full bg-[#f7f7f7] border border-[#ebebeb] rounded-xl pl-8 pr-3 py-2.5 text-sm font-mono text-[#333] placeholder-[#ccc] outline-none focus:border-[#c8d8ec] focus:bg-white transition-all"
             maxLength={10}
           />
         </div>
+        {query && ticker !== query && (
+          <div
+            className="absolute top-full left-3.5 right-0 mt-1.5 bg-white rounded-xl overflow-hidden z-40"
+            style={{ boxShadow: "0 8px 24px rgba(0,0,0,0.15)" }}
+          >
+            <button
+              key={`new-${query}`}
+              onClick={() => {
+                onChange(query);
+                setQuery("");
+                // setOpen(false);
+              }}
+              className="w-full cursor-pointer flex items-center justify-between px-3 py-2.5 hover:bg-[#fafafa] transition-colors text-left"
+            >
+              <div className="text-xs text-[#6090c0]">
+                use{" "}
+                <span className="font-mono font-semibold text-xs">
+                  &quot;{query}&quot;
+                </span>
+              </div>
+            </button>
+            {results.map((s) => (
+              <button
+                key={s.ticker}
+                onClick={() => {
+                  onChange(s.ticker);
+                  setQuery("");
+                }}
+                className="w-full cursor-pointer flex items-center justify-between px-3 py-2.5 hover:bg-[#fafafa] transition-colors text-left"
+              >
+                <div>
+                  <span className="font-mono font-semibold text-xs text-[#505050] tracking-wider">
+                    {s.ticker}
+                  </span>
+                  <span className="text-xs text-[#b0b0b0] ml-2">{s.name}</span>
+                </div>
+                {/* <DayChange value={s.dayChange} /> */}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Active ticker card */}
@@ -1221,21 +1264,23 @@ function TickerSidebar({
           Popular
         </div>
         <div className="flex flex-col gap-0.5">
-          {POPULAR_TICKERS.map((t) => (
+          {ALL_STOCKS.slice(0, 5).map((t) => (
             <button
-              key={t}
+              key={t.ticker}
               type="button"
-              onClick={() => commit(t)}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors ${
-                ticker === t
+              onClick={() => commit(t.ticker)}
+              className={`flex cursor-pointer items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors ${
+                ticker === t.ticker
                   ? "bg-[#edf4fc] text-[#4070b0]"
                   : "hover:bg-[#f5f5f5] text-[#555]"
               }`}
             >
               <span className="font-mono text-xs font-bold tracking-wider">
-                {t}
+                {t.ticker}
               </span>
-              {ticker === t && <Check size={11} className="text-[#6090c0]" />}
+              {ticker === t.ticker && (
+                <Check size={11} className="text-[#6090c0]" />
+              )}
             </button>
           ))}
         </div>
@@ -1250,6 +1295,9 @@ function TickerSidebar({
 
 function RawJsonPanel({ data }: { data: Record<string, unknown> }) {
   const [open, setOpen] = useState(false);
+
+  if (process.env.NODE_ENV !== "development") return null;
+
   // Truncate plot for display
   const display = { ...data };
   if (typeof display.plot === "string") {
@@ -1360,7 +1408,7 @@ function ResultCard({
       </div>
 
       {/* Collapsible raw JSON */}
-      {/* <RawJsonPanel data={result.raw} /> */}
+      <RawJsonPanel data={result.raw} />
     </div>
   );
 }
@@ -1394,18 +1442,6 @@ function ResultsSection({
     exit_date: string;
     return_pct: number;
   }[] = r.trades ?? [];
-
-  // Build a set of entry/exit dates for chart markers
-  const entryDates = new Set(trades.map((t) => t.entry_date));
-  const exitDates = new Set(trades.map((t) => t.exit_date));
-
-  // Map equity_curve → ChartPoint (we show portfolio value, not raw price)
-  const chart: ChartPoint[] = equityCurve.map((pt) => ({
-    date: pt.date,
-    price: pt.equity,
-    entry: entryDates.has(pt.date),
-    exit: exitDates.has(pt.date),
-  }));
 
   // Map all trade returns to find best/worst
   const tradeReturns = trades.map((t) => t.return_pct);
@@ -1476,6 +1512,9 @@ function ResultsSection({
 
 function PayloadPreview({ payload }: { payload: Record<string, unknown> }) {
   const [open, setOpen] = useState(false);
+
+  if (process.env.NODE_ENV != "development") return null;
+
   return (
     <div className="border-t border-[#f0f0f0] bg-white shrink-0">
       <button
@@ -1510,7 +1549,7 @@ function PayloadPreview({ payload }: { payload: Record<string, unknown> }) {
 // ROOT APP
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function Calculery() {
+export default function Calculary() {
   const [strategy, setStrategyRaw] = useState<Strategy>(DEFAULT_STRATEGY);
   const [rules, setRules] = useState<APIRule[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1528,6 +1567,12 @@ export default function Calculery() {
     setTimeout(() => setToast(null), 3200);
   }
 
+  function hideDevMessage(msg: string) {
+    if (process.env.NODE_ENV === "development") return msg;
+
+    return "";
+  }
+
   // Load rules on mount and when tool changes
   const fetchRules = useCallback(async () => {
     try {
@@ -1536,7 +1581,7 @@ export default function Calculery() {
       const json = await res.json();
       setRules(json.rules as APIRule[]);
     } catch (e: any) {
-      showToast(`Could not load rules: ${e.message}`, false);
+      showToast(`Could not load rules ${hideDevMessage(e.message)}`, false);
     }
   }, []);
 
@@ -1573,8 +1618,11 @@ export default function Calculery() {
         endpoint === "backtest" ? "Backtest complete" : "Visualization ready"
       );
     } catch (e: any) {
-      setError(e.message);
-      showToast(e.message, false);
+      const msg = `Error while running  ${hideDevMessage(
+        `${endpoint}: ${e.message}`
+      )}`;
+      setError(msg);
+      showToast(msg, false);
     } finally {
       setLoading(false);
     }
@@ -1631,7 +1679,7 @@ export default function Calculery() {
             type="button"
             onClick={() => run("run")}
             disabled={!canRun}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-40"
+            className="flex cursor-pointer items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-40"
             style={{
               background: "linear-gradient(135deg, #6090c0, #5080b0)",
               boxShadow: canRun ? "0 4px 14px rgba(80,128,176,0.28)" : "none",
@@ -1649,7 +1697,7 @@ export default function Calculery() {
             type="button"
             onClick={() => run("backtest")}
             disabled={!canRun}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[#555] bg-white border border-[#e0e0e0] hover:border-[#c8c8c8] hover:bg-[#fafafa] transition-all disabled:opacity-40"
+            className="flex cursor-pointer items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[#555] bg-white border border-[#e0e0e0] hover:border-[#c8c8c8] hover:bg-[#fafafa] transition-all disabled:opacity-40"
             style={{
               boxShadow: canRun ? "0 2px 8px rgba(0,0,0,0.06)" : "none",
             }}
